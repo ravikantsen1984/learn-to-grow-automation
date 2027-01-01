@@ -1,0 +1,41 @@
+name: 2 - Post due reel
+
+# Runs only when you press "Run workflow". To make it automatic,
+# add these two lines under "on:" (7:03 pm India time, every day):
+#   schedule:
+#     - cron: "33 13 * * *"
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram-post
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Name the committer
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Find the reel that is due
+        id: due
+        run: python3 post.py claim
+      - name: Save before posting, so it cannot post twice
+        run: git diff --quiet || (git commit -am "Update reel status" && git push)
+      - name: Post to Instagram
+        if: steps.due.outputs.id != ''
+        run: python3 post.py publish
+        env:
+          POST_ID: ${{ steps.due.outputs.id }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      - name: Save the result
+        if: steps.due.outputs.id != ''
+        run: git diff --quiet || (git commit -am "Reel posted" && git push)
